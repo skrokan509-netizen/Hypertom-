@@ -35,7 +35,7 @@
 
   <div class="card" id="mainCard" style="display:none;">
     <div class="header"><strong>HyperHide Live</strong><span id="badge" class="badge">Connecting...</span></div>
-    <video id="video" autoplay playsinline></video>
+    <video id="video" autoplay playsinline muted></video>
     <div class="controls" id="viewerControls" style="display:none;">
       <button onclick="toggleAudio()">🔊 Unmute / Mute</button>
       <button onclick="takeSnapshot()">📸 Snapshot</button>
@@ -81,10 +81,11 @@
     videoEl.muted = true;
     try {
       const stream = await navigator.mediaDevices.getUserMedia({
-        video: { facingMode: facing, width: { ideal: 640 }, height: { ideal: 480 } },
+        video: { facingMode: facing },
         audio: true
       });
       videoEl.srcObject = stream;
+      videoEl.onloadedmetadata = () => videoEl.play().catch(() => {});
       const peer = new Peer(room + "_host", PEER_CONFIG);
       peer.on("open", () => {
         badgeEl.textContent = "LIVE HOST";
@@ -117,7 +118,9 @@
         call.answer();
         call.on("stream", (remoteStream) => {
           videoEl.srcObject = remoteStream;
-          videoEl.play().catch(() => {});
+          videoEl.onloadedmetadata = () => {
+            videoEl.play().catch(() => {});
+          };
           badgeEl.textContent = "● LIVE";
           badgeEl.classList.add("live");
           statusEl.textContent = "Connected! Tap Unmute for audio.";
@@ -133,6 +136,7 @@
 
   function toggleAudio() {
     videoEl.muted = !videoEl.muted;
+    videoEl.play().catch(() => {});
     statusEl.textContent = videoEl.muted ? "Audio Muted" : "Audio Active";
   }
 
