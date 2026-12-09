@@ -45,7 +45,14 @@
 
 <script>
   const ACCESS_PIN = "472010";
-  const PEER_CONFIG = { config: { iceServers: [{ urls: "stun:stun.l.google.com:19302" }, { urls: "stun:stun1.l.google.com:19302" }] } };
+  const PEER_CONFIG = {
+    config: {
+      iceServers: [
+        { urls: "stun:stun.l.google.com:19302" },
+        { urls: "stun:stun1.l.google.com:19302" }
+      ]
+    }
+  };
   const params = new URLSearchParams(window.location.search);
   const mode = params.get("mode") || "viewer";
   const room = params.get("room") || "hyperhide_default";
@@ -70,26 +77,72 @@
     }
   }
 
-  function startBroadcaster() {
+  async function startBroadcaster() {
     videoEl.muted = true;
-    const peer = new Peer(room + "_host", PEER_CONFIG);
-    peer.on("open", async () => {
-      statusEl.textContent = "Host ready: " + room;
-      try {
-        const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: facing }, audio: true });
-        videoEl.srcObject = stream;
-        badgeEl.textContent = "LIVE";
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({
+        video: { facingMode: facing, width: { ideal: 640 }, height: { ideal: 480 } },
+        audio: true
+      });
+      videoEl.srcObject = stream;
+      const peer = new Peer(room + "_host", PEER_CONFIG);
+      peer.on("open", () => {
+        badgeEl.textContent = "LIVE HOST";
         badgeEl.classList.add("live");
-        peer.on("call", (call) => { call.answer(stream); });
-      } catch (err) {
-        statusEl.textContent = "Camera error: " + err.message;
-      }
-    });
+        statusEl.textContent = "Host ready: " + room;
+      });
+      peer.on("connection", (conn) => {
+        conn.on("data", (viewerId) => {
+          peer.call(viewerId, stream);
+          statusEl.textContent = "Streaming to viewer!";
+        });
+      });
+    } catch (err) {
+      statusEl.textContent = "Camera error: " + err.message;
+    }
   }
 
   function startViewer() {
     document.getElementById("viewerControls").style.display = "grid";
     videoEl.muted = true;
     const peer = new Peer(PEER_CONFIG);
-    peer.on("open", () => {
-      statusEl.textContent = "Connecting to " + room + "...";
+    peer.on("open", (myId) => {
+      statusEl.textContent = "Connecting to host (" + room + ")...";
+      const conn = peer.connect(room + "_host");
+      conn.on("open", () => {
+        statusEl.textContent = "Requesting camera stream...";
+        conn.send(myId);
+      });
+      peer.on("call", (call) => {
+        call.answer();
+        call.on("stream", (remoteStream) => {
+          videoEl.srcObject = remoteStream;
+          videoEl.play().catch(() => {});
+          badgeEl.textContent = "● LIVE";
+          badgeEl.classList.add("live");
+          statusEl.textContent = "Connected! Tap Unmute for audio.";
+        });
+      });
+    });
+    peer.on("error", (err) => {
+      statusEl.textContent = err.type === "peer-unavailable"
+        ? "❌ Host offline! Send /live in Telegram first."
+        : "Error: " + err.type;
+    });
+  }
+
+  function toggleAudio() {
+    videoEl.muted = !videoEl.muted;
+    statusEl.textContent = videoEl.muted ? "Audio Muted" : "Audio Active";
+  }
+
+  function takeSnapshot() {
+    const c = document.createElement("canvas");
+    c.width = videoEl.videoWidth; c.height = videoEl.videoHeight;
+    c.getContext("2d").drawImage(videoEl, 0, 0);
+    const a = document.createElement("a");
+    a.href = c.toDataURL("image/png"); a.download = "live_" + Date.now() + ".png"; a.click();
+  }
+</script>
+</body>
+</html>
