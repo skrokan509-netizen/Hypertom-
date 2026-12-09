@@ -24,14 +24,14 @@
     border: 1px solid rgba(255, 255, 255, 0.12);
     backdrop-filter: blur(16px);
     border-radius: 20px;
-    padding: 16px;
+    padding: 20px;
     box-shadow: 0 20px 50px rgba(0,0,0,0.6);
   }
   .header {
     display: flex;
     justify-content: space-between;
     align-items: center;
-    margin-bottom: 12px;
+    margin-bottom: 14px;
   }
   .badge {
     font-size: 12px;
@@ -63,17 +63,58 @@
     padding: 12px;
     border: none;
     border-radius: 12px;
-    background: rgba(255, 255, 255, 0.1);
+    background: rgba(255, 255, 255, 0.12);
     color: #fff;
     font-weight: 600;
     cursor: pointer;
+    transition: background 0.2s;
   }
+  button:hover { background: rgba(255, 255, 255, 0.2); }
   button:active { transform: scale(0.98); }
+  .pin-box {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    text-align: center;
+    padding: 10px 0;
+  }
+  input[type="password"] {
+    width: 100%;
+    padding: 14px;
+    border-radius: 12px;
+    border: 1px solid rgba(255, 255, 255, 0.18);
+    background: rgba(0, 0, 0, 0.35);
+    color: #fff;
+    font-size: 20px;
+    letter-spacing: 6px;
+    text-align: center;
+    outline: none;
+  }
+  .unlock-btn {
+    background: linear-gradient(135deg, #6366f1, #8b5cf6);
+  }
+  .err { color: #f87171; font-size: 13px; min-height: 18px; }
   .status { font-size: 12px; color: #9ca3af; margin-top: 10px; text-align: center; }
 </style>
 </head>
 <body>
-  <div class="card">
+
+  <!-- PIN Lock Screen (Viewer Only) -->
+  <div class="card" id="lockCard" style="display:none;">
+    <div class="header">
+      <strong>🔒 HyperHide Access</strong>
+      <span class="badge">Protected</span>
+    </div>
+    <div class="pin-box">
+      <p style="font-size:13px; color:#9ca3af;">Enter 6-digit PIN to view live feed</p>
+      <input type="password" id="pinInput" maxlength="6" inputmode="numeric" placeholder="••••••" />
+      <button class="unlock-btn" onclick="checkPin()">Unlock Stream</button>
+      <div class="err" id="pinErr"></div>
+    </div>
+  </div>
+
+  <!-- Main Player / Broadcaster Screen -->
+  <div class="card" id="mainCard" style="display:none;">
     <div class="header">
       <strong>HyperHide Live</strong>
       <span id="badge" class="badge">Connecting...</span>
@@ -87,6 +128,7 @@
   </div>
 
 <script>
+  const ACCESS_PIN = "472010";
   const params = new URLSearchParams(window.location.search);
   const mode = params.get("mode") || "viewer";
   const room = params.get("room") || "hyperhide_default";
@@ -97,6 +139,28 @@
   const badgeEl = document.getElementById("badge");
 
   if (mode === "broadcaster") {
+    document.getElementById("mainCard").style.display = "block";
+    startBroadcaster();
+  } else {
+    document.getElementById("lockCard").style.display = "block";
+    document.getElementById("pinInput").addEventListener("keyup", (e) => {
+      if (e.key === "Enter") checkPin();
+    });
+  }
+
+  function checkPin() {
+    const val = document.getElementById("pinInput").value.trim();
+    if (val === ACCESS_PIN) {
+      document.getElementById("lockCard").style.display = "none";
+      document.getElementById("mainCard").style.display = "block";
+      startViewer();
+    } else {
+      document.getElementById("pinErr").textContent = "❌ Incorrect PIN!";
+      document.getElementById("pinInput").value = "";
+    }
+  }
+
+  function startBroadcaster() {
     videoEl.muted = true;
     const peer = new Peer(room + "_host");
     peer.on("open", async () => {
@@ -118,7 +182,9 @@
         statusEl.textContent = "Camera error: " + err.message;
       }
     });
-  } else {
+  }
+
+  function startViewer() {
     document.getElementById("viewerControls").style.display = "grid";
     videoEl.muted = true;
     const peer = new Peer();
