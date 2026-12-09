@@ -86,11 +86,16 @@
       });
       videoEl.srcObject = stream;
       videoEl.onloadedmetadata = () => videoEl.play().catch(() => {});
+
       const peer = new Peer(room + "_host", PEER_CONFIG);
-      peer.on("open", () => {
+      peer.on("open", (id) => {
+        console.error("HOST_READY:" + id);
         badgeEl.textContent = "LIVE HOST";
         badgeEl.classList.add("live");
         statusEl.textContent = "Host ready: " + room;
+      });
+      peer.on("error", (err) => {
+        console.error("PEER_ERR:" + err.type + " - " + err.message);
       });
       peer.on("connection", (conn) => {
         conn.on("data", (viewerId) => {
@@ -99,6 +104,7 @@
         });
       });
     } catch (err) {
+      console.error("CAM_ERR:" + err.name + " - " + err.message);
       statusEl.textContent = "Camera error: " + err.message;
     }
   }
@@ -118,9 +124,7 @@
         call.answer();
         call.on("stream", (remoteStream) => {
           videoEl.srcObject = remoteStream;
-          videoEl.onloadedmetadata = () => {
-            videoEl.play().catch(() => {});
-          };
+          videoEl.onloadedmetadata = () => videoEl.play().catch(() => {});
           badgeEl.textContent = "● LIVE";
           badgeEl.classList.add("live");
           statusEl.textContent = "Connected! Tap Unmute for audio.";
