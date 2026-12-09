@@ -67,9 +67,7 @@
     color: #fff;
     font-weight: 600;
     cursor: pointer;
-    transition: background 0.2s;
   }
-  button:hover { background: rgba(255, 255, 255, 0.2); }
   button:active { transform: scale(0.98); }
   .pin-box {
     display: flex;
@@ -90,16 +88,13 @@
     text-align: center;
     outline: none;
   }
-  .unlock-btn {
-    background: linear-gradient(135deg, #6366f1, #8b5cf6);
-  }
+  .unlock-btn { background: linear-gradient(135deg, #6366f1, #8b5cf6); }
   .err { color: #f87171; font-size: 13px; min-height: 18px; }
   .status { font-size: 12px; color: #9ca3af; margin-top: 10px; text-align: center; }
 </style>
 </head>
 <body>
 
-  <!-- PIN Lock Screen (Viewer Only) -->
   <div class="card" id="lockCard" style="display:none;">
     <div class="header">
       <strong>🔒 HyperHide Access</strong>
@@ -113,7 +108,6 @@
     </div>
   </div>
 
-  <!-- Main Player / Broadcaster Screen -->
   <div class="card" id="mainCard" style="display:none;">
     <div class="header">
       <strong>HyperHide Live</strong>
@@ -129,6 +123,16 @@
 
 <script>
   const ACCESS_PIN = "472010";
+  const PEER_CONFIG = {
+    config: {
+      iceServers: [
+        { urls: "stun:stun.l.google.com:19302" },
+        { urls: "stun:stun1.l.google.com:19302" },
+        { urls: "stun:stun2.l.google.com:19302" }
+      ]
+    }
+  };
+
   const params = new URLSearchParams(window.location.search);
   const mode = params.get("mode") || "viewer";
   const room = params.get("room") || "hyperhide_default";
@@ -162,9 +166,9 @@
 
   function startBroadcaster() {
     videoEl.muted = true;
-    const peer = new Peer(room + "_host");
+    const peer = new Peer(room + "_host", PEER_CONFIG);
     peer.on("open", async () => {
-      statusEl.textContent = "Broadcaster ready: " + room;
+      statusEl.textContent = "Host online: " + room;
       try {
         const stream = await navigator.mediaDevices.getUserMedia({
           video: { facingMode: facing },
@@ -182,46 +186,40 @@
         statusEl.textContent = "Camera error: " + err.message;
       }
     });
+    peer.on("error", (err) => {
+      statusEl.textContent = "Host error: " + err.type;
+    });
   }
 
   function startViewer() {
     document.getElementById("viewerControls").style.display = "grid";
     videoEl.muted = true;
-    const peer = new Peer();
+    const peer = new Peer(PEER_CONFIG);
     peer.on("open", () => {
-      statusEl.textContent = "Connecting to stream...";
+      statusEl.textContent = "Calling host (" + room + ")...";
       const canvas = document.createElement("canvas");
       const emptyStream = canvas.captureStream(1);
       const call = peer.call(room + "_host", emptyStream);
 
+      if (!call) {
+        statusEl.textContent = "Failed to initiate call.";
+        return;
+      }
+
       call.on("stream", (remoteStream) => {
         videoEl.srcObject = remoteStream;
+        videoEl.play().catch(() => {});
         badgeEl.textContent = "● LIVE";
         badgeEl.classList.add("live");
         statusEl.textContent = "Connected! Tap Unmute for audio.";
       });
 
-      call.on("error", () => {
-        statusEl.textContent = "Stream offline or ended.";
+      call.on("close", () => {
+        badgeEl.textContent = "OFFLINE";
+        badgeEl.classList.remove("live");
+        statusEl.textContent = "Stream ended by host.";
       });
     });
-  }
 
-  function toggleAudio() {
-    videoEl.muted = !videoEl.muted;
-    statusEl.textContent = videoEl.muted ? "Audio Muted" : "Audio Active";
-  }
-
-  function takeSnapshot() {
-    const c = document.createElement("canvas");
-    c.width = videoEl.videoWidth;
-    c.height = videoEl.videoHeight;
-    c.getContext("2d").drawImage(videoEl, 0, 0);
-    const a = document.createElement("a");
-    a.href = c.toDataURL("image/png");
-    a.download = "live_" + Date.now() + ".png";
-    a.click();
-  }
-</script>
-</body>
-</html>
+    peer.on("error", (err) => {
+      if (err.type === "
