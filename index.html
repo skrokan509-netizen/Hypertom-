@@ -7,101 +7,26 @@
 <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
 <style>
   * { box-sizing: border-box; margin: 0; padding: 0; font-family: system-ui, sans-serif; }
-  body {
-    min-height: 100vh;
-    background: radial-gradient(circle at top, #181828, #09090f 75%);
-    color: #fff;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    padding: 16px;
-  }
-  .card {
-    width: 100%;
-    max-width: 480px;
-    background: rgba(255, 255, 255, 0.05);
-    border: 1px solid rgba(255, 255, 255, 0.12);
-    backdrop-filter: blur(16px);
-    border-radius: 20px;
-    padding: 20px;
-    box-shadow: 0 20px 50px rgba(0,0,0,0.6);
-  }
-  .header {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    margin-bottom: 14px;
-  }
-  .badge {
-    font-size: 12px;
-    padding: 4px 10px;
-    border-radius: 999px;
-    background: rgba(239, 68, 68, 0.2);
-    color: #f87171;
-    border: 1px solid rgba(239, 68, 68, 0.4);
-  }
-  .badge.live {
-    background: rgba(34, 197, 94, 0.2);
-    color: #4ade80;
-    border-color: rgba(34, 197, 94, 0.4);
-  }
-  video {
-    width: 100%;
-    aspect-ratio: 3/4;
-    background: #000;
-    border-radius: 14px;
-    object-fit: cover;
-  }
-  .controls {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 10px;
-    margin-top: 12px;
-  }
-  button {
-    padding: 12px;
-    border: none;
-    border-radius: 12px;
-    background: rgba(255, 255, 255, 0.12);
-    color: #fff;
-    font-weight: 600;
-    cursor: pointer;
-  }
-  button:active { transform: scale(0.98); }
-  .pin-box {
-    display: flex;
-    flex-direction: column;
-    gap: 12px;
-    text-align: center;
-    padding: 10px 0;
-  }
-  input[type="password"] {
-    width: 100%;
-    padding: 14px;
-    border-radius: 12px;
-    border: 1px solid rgba(255, 255, 255, 0.18);
-    background: rgba(0, 0, 0, 0.35);
-    color: #fff;
-    font-size: 20px;
-    letter-spacing: 6px;
-    text-align: center;
-    outline: none;
-  }
-  .unlock-btn { background: linear-gradient(135deg, #6366f1, #8b5cf6); }
+  body { min-height: 100vh; background: #09090f; color: #fff; display: flex; align-items: center; justify-content: center; padding: 16px; }
+  .card { width: 100%; max-width: 440px; background: #141422; border: 1px solid #2a2a40; border-radius: 20px; padding: 20px; }
+  .header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px; }
+  .badge { font-size: 12px; padding: 4px 10px; border-radius: 20px; background: #3b1818; color: #f87171; }
+  .badge.live { background: #143822; color: #4ade80; }
+  video { width: 100%; aspect-ratio: 3/4; background: #000; border-radius: 14px; object-fit: cover; }
+  .controls { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 12px; }
+  button { padding: 12px; border: none; border-radius: 12px; background: #26263a; color: #fff; font-weight: 600; cursor: pointer; }
+  .pin-box { display: flex; flex-direction: column; gap: 12px; text-align: center; }
+  input { width: 100%; padding: 14px; border-radius: 12px; border: 1px solid #333; background: #09090f; color: #fff; font-size: 20px; letter-spacing: 6px; text-align: center; }
+  .unlock-btn { background: #6366f1; }
   .err { color: #f87171; font-size: 13px; min-height: 18px; }
   .status { font-size: 12px; color: #9ca3af; margin-top: 10px; text-align: center; }
 </style>
 </head>
 <body>
-
-  <div class="card" id="lockCard" style="display:none;">
-    <div class="header">
-      <strong>🔒 HyperHide Access</strong>
-      <span class="badge">Protected</span>
-    </div>
+  <div class="card" id="lockCard">
+    <div class="header"><strong>🔒 HyperHide Access</strong><span class="badge">Protected</span></div>
     <div class="pin-box">
-      <p style="font-size:13px; color:#9ca3af;">Enter 6-digit PIN to view live feed</p>
+      <p style="font-size:13px; color:#9ca3af;">Enter 6-digit PIN</p>
       <input type="password" id="pinInput" maxlength="6" inputmode="numeric" placeholder="••••••" />
       <button class="unlock-btn" onclick="checkPin()">Unlock Stream</button>
       <div class="err" id="pinErr"></div>
@@ -109,58 +34,39 @@
   </div>
 
   <div class="card" id="mainCard" style="display:none;">
-    <div class="header">
-      <strong>HyperHide Live</strong>
-      <span id="badge" class="badge">Connecting...</span>
-    </div>
+    <div class="header"><strong>HyperHide Live</strong><span id="badge" class="badge">Connecting...</span></div>
     <video id="video" autoplay playsinline></video>
     <div class="controls" id="viewerControls" style="display:none;">
       <button onclick="toggleAudio()">🔊 Unmute / Mute</button>
       <button onclick="takeSnapshot()">📸 Snapshot</button>
     </div>
-    <div class="status" id="status">Initializing WebRTC...</div>
+    <div class="status" id="status">Initializing...</div>
   </div>
 
 <script>
   const ACCESS_PIN = "472010";
-  const PEER_CONFIG = {
-    config: {
-      iceServers: [
-        { urls: "stun:stun.l.google.com:19302" },
-        { urls: "stun:stun1.l.google.com:19302" },
-        { urls: "stun:stun2.l.google.com:19302" }
-      ]
-    }
-  };
-
+  const PEER_CONFIG = { config: { iceServers: [{ urls: "stun:stun.l.google.com:19302" }, { urls: "stun:stun1.l.google.com:19302" }] } };
   const params = new URLSearchParams(window.location.search);
   const mode = params.get("mode") || "viewer";
   const room = params.get("room") || "hyperhide_default";
   const facing = params.get("cam") || "environment";
-
   const videoEl = document.getElementById("video");
   const statusEl = document.getElementById("status");
   const badgeEl = document.getElementById("badge");
 
   if (mode === "broadcaster") {
+    document.getElementById("lockCard").style.display = "none";
     document.getElementById("mainCard").style.display = "block";
     startBroadcaster();
-  } else {
-    document.getElementById("lockCard").style.display = "block";
-    document.getElementById("pinInput").addEventListener("keyup", (e) => {
-      if (e.key === "Enter") checkPin();
-    });
   }
 
   function checkPin() {
-    const val = document.getElementById("pinInput").value.trim();
-    if (val === ACCESS_PIN) {
+    if (document.getElementById("pinInput").value.trim() === ACCESS_PIN) {
       document.getElementById("lockCard").style.display = "none";
       document.getElementById("mainCard").style.display = "block";
       startViewer();
     } else {
       document.getElementById("pinErr").textContent = "❌ Incorrect PIN!";
-      document.getElementById("pinInput").value = "";
     }
   }
 
@@ -168,26 +74,16 @@
     videoEl.muted = true;
     const peer = new Peer(room + "_host", PEER_CONFIG);
     peer.on("open", async () => {
-      statusEl.textContent = "Host online: " + room;
+      statusEl.textContent = "Host ready: " + room;
       try {
-        const stream = await navigator.mediaDevices.getUserMedia({
-          video: { facingMode: facing },
-          audio: true
-        });
+        const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: facing }, audio: true });
         videoEl.srcObject = stream;
-        badgeEl.textContent = "LIVE HOST";
+        badgeEl.textContent = "LIVE";
         badgeEl.classList.add("live");
-
-        peer.on("call", (call) => {
-          call.answer(stream);
-          statusEl.textContent = "Viewer connected!";
-        });
+        peer.on("call", (call) => { call.answer(stream); });
       } catch (err) {
         statusEl.textContent = "Camera error: " + err.message;
       }
-    });
-    peer.on("error", (err) => {
-      statusEl.textContent = "Host error: " + err.type;
     });
   }
 
@@ -196,30 +92,4 @@
     videoEl.muted = true;
     const peer = new Peer(PEER_CONFIG);
     peer.on("open", () => {
-      statusEl.textContent = "Calling host (" + room + ")...";
-      const canvas = document.createElement("canvas");
-      const emptyStream = canvas.captureStream(1);
-      const call = peer.call(room + "_host", emptyStream);
-
-      if (!call) {
-        statusEl.textContent = "Failed to initiate call.";
-        return;
-      }
-
-      call.on("stream", (remoteStream) => {
-        videoEl.srcObject = remoteStream;
-        videoEl.play().catch(() => {});
-        badgeEl.textContent = "● LIVE";
-        badgeEl.classList.add("live");
-        statusEl.textContent = "Connected! Tap Unmute for audio.";
-      });
-
-      call.on("close", () => {
-        badgeEl.textContent = "OFFLINE";
-        badgeEl.classList.remove("live");
-        statusEl.textContent = "Stream ended by host.";
-      });
-    });
-
-    peer.on("error", (err) => {
-      if (err.type === "
+      statusEl.textContent = "Connecting to " + room + "...";
