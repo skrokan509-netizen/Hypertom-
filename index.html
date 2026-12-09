@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>HyperHide Live</title>
+<script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; font-family: system-ui, sans-serif; }
+  body {
+    min-height: 100vh;
+    background: radial-gradient(circle at top, #181828, #09090f 75%);
+    color: #fff;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 16px;
+  }
+  .card {
+    width: 100%;
+    max-width: 480px;
+    background: rgba(255, 255, 255, 0.05);
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    backdrop-filter: blur(16px);
+    border-radius: 20px;
+    padding: 16px;
+    box-shadow: 0 20px 50px rgba(0,0,0,0.6);
+  }
+  .header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 12px;
+  }
+  .badge {
+    font-size: 12px;
+    padding: 4px 10px;
+    border-radius: 999px;
+    background: rgba(239, 68, 68, 0.2);
+    color: #f87171;
+    border: 1px solid rgba(239, 68, 68, 0.4);
+  }
+  .badge.live {
+    background: rgba(34, 197, 94, 0.2);
+    color: #4ade80;
+    border-color: rgba(34, 197, 94, 0.4);
+  }
+  video {
+    width: 100%;
+    aspect-ratio: 3/4;
+    background: #000;
+    border-radius: 14px;
+    object-fit: cover;
+  }
+  .controls {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+    margin-top: 12px;
+  }
+  button {
+    padding: 12px;
+    border: none;
+    border-radius: 12px;
+    background: rgba(255, 255, 255, 0.1);
+    color: #fff;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  button:active { transform: scale(0.98); }
+  .status { font-size: 12px; color: #9ca3af; margin-top: 10px; text-align: center; }
+</style>
+</head>
+<body>
+  <div class="card">
+    <div class="header">
+      <strong>HyperHide Live</strong>
+      <span id="badge" class="badge">Connecting...</span>
+    </div>
+    <video id="video" autoplay playsinline></video>
+    <div class="controls" id="viewerControls" style="display:none;">
+      <button onclick="toggleAudio()">🔊 Unmute / Mute</button>
+      <button onclick="takeSnapshot()">📸 Snapshot</button>
+    </div>
+    <div class="status" id="status">Initializing WebRTC...</div>
+  </div>
+
+<script>
+  const params = new URLSearchParams(window.location.search);
+  const mode = params.get("mode") || "viewer";
+  const room = params.get("room") || "hyperhide_default";
+  const facing = params.get("cam") || "environment";
+
+  const videoEl = document.getElementById("video");
+  const statusEl = document.getElementById("status");
+  const badgeEl = document.getElementById("badge");
+
+  if (mode === "broadcaster") {
+    videoEl.muted = true;
+    const peer = new Peer(room + "_host");
+    peer.on("open", async () => {
+      statusEl.textContent = "Broadcaster ready: " + room;
+      try {
+        const stream = await navigator.mediaDevices.getUserMedia({
+          video: { facingMode: facing },
+          audio: true
+        });
+        videoEl.srcObject = stream;
+        badgeEl.textContent = "LIVE HOST";
+        badgeEl.classList.add("live");
+
+        peer.on("call", (call) => {
+          call.answer(stream);
+          statusEl.textContent = "Viewer connected!";
+        });
+      } catch (err) {
+        statusEl.textContent = "Camera error: " + err.message;
+      }
+    });
+  } else {
+    document.getElementById("viewerControls").style.display = "grid";
+    videoEl.muted = true;
+    const peer = new Peer();
+    peer.on("open", () => {
+      statusEl.textContent = "Connecting to stream...";
+      const canvas = document.createElement("canvas");
+      const emptyStream = canvas.captureStream(1);
+      const call = peer.call(room + "_host", emptyStream);
+
+      call.on("stream", (remoteStream) => {
+        videoEl.srcObject = remoteStream;
+        badgeEl.textContent = "● LIVE";
+        badgeEl.classList.add("live");
+        statusEl.textContent = "Connected! Tap Unmute for audio.";
+      });
+
+      call.on("error", () => {
+        statusEl.textContent = "Stream offline or ended.";
+      });
+    });
+  }
+
+  function toggleAudio() {
+    videoEl.muted = !videoEl.muted;
+    statusEl.textContent = videoEl.muted ? "Audio Muted" : "Audio Active";
+  }
+
+  function takeSnapshot() {
+    const c = document.createElement("canvas");
+    c.width = videoEl.videoWidth;
+    c.height = videoEl.videoHeight;
+    c.getContext("2d").drawImage(videoEl, 0, 0);
+    const a = document.createElement("a");
+    a.href = c.toDataURL("image/png");
+    a.download = "live_" + Date.now() + ".png";
+    a.click();
+  }
+</script>
+</body>
+</html>
